@@ -1,3 +1,4 @@
+
 function [FullStats, psdData, freqs, bandData] = bbar_plotPSD(data, chan, varargin)
 % BBAR_PSDPLOT Plot condition-wise PSDs and optionally run raincloud stats.
 %
@@ -50,6 +51,9 @@ function [FullStats, psdData, freqs, bandData] = bbar_plotPSD(data, chan, vararg
 %       'raincloudArgs', {'test', 'friedman'});
 
 % -------------------- Parser --------------------
+% 'precomputedFreqs': supply Hz and pass linear power in each data{i}.power
+% (participants x frequencies), with data{i}.setname. Use chan="All".
+% 'dbOfMean': convert the across-participant linear mean to dB for display.
 p = inputParser;
 p.FunctionName = 'bbar_psdplot';
 
@@ -77,6 +81,8 @@ addParameter(p, 'myColormap', bbar_makecmap([51/255, 92/255, 103/255; 224/255, 1
 addParameter(p, 'raincloudArgs', {}, @iscell);
 addParameter(p, 'legend', 1, @isnumeric);
 
+addParameter(p,'precomputedFreqs',[],@isnumeric);
+addParameter(p,'dbOfMean',0,@isnumeric);
 parse(p, data, chan, varargin{:});
 
 bandMeasure = lower(char(p.Results.bandMeasure));
@@ -127,6 +133,19 @@ end
 
 for i1 = 1:numberOfDatasets
 
+    if ~isempty(p.Results.precomputedFreqs)
+        freqs = reshape(p.Results.precomputedFreqs,1,[]);
+        x = double(data{i1}.power);
+        if size(x,2)~=numel(freqs) || any(x(:)<0)
+            error('Expected nonnegative linear power, participants by frequency.');
+        end
+        if strcmp(psdUnits,'db')
+            x(x==0) = realmin;
+            x = 10*log10(x);
+        end
+        psdData{i1} = x;
+        continue
+    end
     nRows = numel(data{i1});
     if nRows == 0
         warning('bbar_psdplot: data{%d} is empty. Skipping this dataset.', i1);
@@ -290,8 +309,16 @@ if isempty(p.Results.ylim)
             continue
         end
         meanCurve = mean(psdData{i1}, 1, 'omitnan');
+        if p.Results.dbOfMean
+            if ~strcmp(psdUnits,'linear') || p.Results.plotstd
+                error('dbOfMean requires linear power and plotstd=0.');
+            end
+            meanCurve(meanCurve==0) = realmin;
+            meanCurve = 10*log10(meanCurve);
+        end
         nAtFreq = sum(~isnan(psdData{i1}), 1);
         semCurve = std(psdData{i1}, 0, 1, 'omitnan') ./ sqrt(nAtFreq);
+        if ~p.Results.plotstd, semCurve = zeros(size(meanCurve)); end
         upperEnv = max(meanCurve + semCurve, [], 'omitnan');
         lowerEnv = min(meanCurve - semCurve, [], 'omitnan');
         xtrems = [xtrems; upperEnv; lowerEnv]; %#ok<AGROW>
@@ -347,6 +374,13 @@ if p.Results.plot
         end
 
         meanCurve = mean(psdData{i1}, 1, 'omitnan');
+        if p.Results.dbOfMean
+            if ~strcmp(psdUnits,'linear') || p.Results.plotstd
+                error('dbOfMean requires linear power and plotstd=0.');
+            end
+            meanCurve(meanCurve==0) = realmin;
+            meanCurve = 10*log10(meanCurve);
+        end
 
         if p.Results.plotstd
             nAtFreq = sum(~isnan(psdData{i1}), 1);
@@ -360,7 +394,7 @@ if p.Results.plot
         end
 
         legendHandles(i1) = plot(ax_psd, freqs, meanCurve, ...
-            'Color', p.Results.myColormap(i1,:), 'LineWidth', 1.5);
+            'Color', p.Results.myColormap(i1,:), 'LineWidth', 1.5, 'DisplayName',datasetNames{i1});
     end
 
     xlabel(ax_psd, p.Results.xlabel);
@@ -395,3 +429,5 @@ if p.Results.plot
     end
 end
 end
+
+

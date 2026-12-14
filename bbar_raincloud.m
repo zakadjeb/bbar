@@ -174,7 +174,8 @@ for i = 1:length(data)
 end
 if min(tmpList) ~= max(tmpList)
     for i = 1:length(data)
-        data{i}(length(data{i}):max(tmpList)) = NaN;
+        % data{i}(length(data{i}):max(tmpList)) = NaN;
+        data{i}(length(data{i})+1:max(tmpList),1) = NaN;
     end
 end
 
@@ -626,7 +627,7 @@ end
 
 % Finalizing plot
 if p.Results.writeXTicks
-    xticklabels([p.Results.xtickslabels]);
+    xticklabels([p.Results.xtickslabels{:}]);
     xticks(p.Results.xticks+1);
 end
 ylabel(p.Results.ylabel);

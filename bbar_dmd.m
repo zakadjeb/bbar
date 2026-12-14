@@ -45,7 +45,7 @@
 % 04-01-26: Added a model measure for selecting number of modes.
 %
 
-function [phi, omega, lambda, b, Xdmd, timeDyn, a, E] = bbar_dmd(x1, x2, n, dt)
+function [phi, omega, lambda, b, Xdmd, timeDyn, a, E, E_dynamic, E_projection, E_prediction, E_baseline] = bbar_dmd(x1, x2, n, dt)
 
 if nargin < 4; dt = 1; end
 
@@ -59,7 +59,7 @@ S = S(1:n,1:n);               % Reducing the number of scaling-values
 S_inverse = diag(1./diag(S)); % Computing the inverse Sigma
 
 % Computing the A_tilde (an approximation of A)
-A_tilde = conj(U') * x2 * V * S_inverse; % Computing the Ã. 
+A_tilde = U' * x2 * V * S_inverse; % Computing the Ã. 
 [W,D] = eig(A_tilde);         % Computing the eigenmatrix and eigenvalues.
 
 % Computing the DMD modes
@@ -83,4 +83,19 @@ a = pinv(phi) * x1;
 num = norm(x1 - Xdmd, 'fro')^2;
 den = norm(x1, 'fro')^2;
 E  = 1 - (num / den);
+
+% Autonomous dynamical reconstruction
+Xdynamic = phi * timeDyn;
+E_dynamic = 1 - norm(x1-Xdynamic,'fro')^2/norm(x1,'fro')^2;
+
+% Data-driven spatial reconstruction
+Xprojection = phi * a;
+E_projection = 1 - norm(x1-Xprojection,'fro')^2/norm(x1,'fro')^2;
+
+% One-step dynamical prediction
+Xprediction = phi * (lambda .* a);
+E_prediction = 1 - norm(x2-Xprediction,'fro')^2/norm(x2,'fro')^2;
+
+% Persistence baseline
+E_baseline = 1 - norm(x2-x1,'fro')^2/norm(x2,'fro')^2;
 end
